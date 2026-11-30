@@ -112,6 +112,31 @@ test.describe('dashboard', () => {
   })
 })
 
+test.describe('offers sent', () => {
+  test.beforeEach(async ({ context }) => {
+    await signIn(context)
+    await fastMock(context)
+  })
+
+  // off_006: usr_demo offered $50 on lst_012; the seller countered at $52.
+  test('the buyer accepts a counter and the deal is reserved', async ({ page }) => {
+    const log = collectConsole(page)
+    await gotoStable(page, '/dashboard?tab=sent')
+    const card = page.getByRole('article', {
+      name: 'Your offer on Molecular Biology of the Cell, 6th edition',
+    })
+    await expect(card.getByText('The seller countered at $52.')).toBeVisible()
+    await card.getByRole('button', { name: 'Accept $52' }).click()
+    await expect(page.getByText(/Deal at \$52\./)).toBeVisible()
+    await waitForStable(page)
+    await expect(
+      card.getByText('Accepted at $52. Arrange the pickup with the seller.'),
+    ).toBeVisible()
+    await expect(card.getByRole('button')).toHaveCount(0)
+    await expectPageQuality(page, log, { exclude: ['header', 'footer'] })
+  })
+})
+
 test.describe('sell form', () => {
   test.beforeEach(async ({ context }) => {
     await signIn(context)

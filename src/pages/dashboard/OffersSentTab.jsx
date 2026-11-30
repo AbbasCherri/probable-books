@@ -12,8 +12,17 @@ const NOTES = {
   withdrawn: 'You withdrew this offer.',
 }
 
-/** Offers you made, with status stamps. Withdraw while pending. */
-export function OffersSentTab({ offers, busyId, onWithdraw }) {
+/**
+ * Offers you made, with status stamps. Withdraw while pending; when the seller counters,
+ * accept the counter price or decline it (C3, offer actions table).
+ */
+export function OffersSentTab({
+  offers,
+  busyId,
+  onWithdraw,
+  onAcceptCounter,
+  onDeclineCounter,
+}) {
   if (offers.length === 0) {
     return (
       <EmptyState
@@ -33,8 +42,17 @@ export function OffersSentTab({ offers, busyId, onWithdraw }) {
       {[...offers].sort(byPendingThenNewest).map((offer) => {
         const l = offer.listing ?? {}
         let note = NOTES[offer.status] ?? ''
-        if (offer.status === 'countered')
-          note = `The seller countered at ${formatPrice(offer.counterCents)}.`
+        const countered = offer.status === 'countered'
+        // Only an active listing can be reserved, so Accept would fail on any other status.
+        const canAccept = countered && l.status === 'active'
+        if (countered) {
+          note = canAccept
+            ? `The seller countered at ${formatPrice(offer.counterCents)}.`
+            : `The seller countered at ${formatPrice(offer.counterCents)}, but the listing is no longer available.`
+        }
+        if (offer.status === 'accepted' && offer.counterCents) {
+          note = `Accepted at ${formatPrice(offer.counterCents)}. Arrange the pickup with the seller.`
+        }
         return (
           <article
             key={offer.id}
@@ -53,7 +71,8 @@ export function OffersSentTab({ offers, busyId, onWithdraw }) {
               {l.id ? (
                 <Link
                   to={`/listings/${l.id}`}
-                  className="text-ink-900 no-underline hover:underline"
+                  // min-h-11: a 44px tap target, like the title links in the Listings tab.
+                  className="inline-flex min-h-11 items-center text-ink-900 no-underline hover:underline"
                 >
                   {l.title}
                 </Link>
@@ -89,6 +108,29 @@ export function OffersSentTab({ offers, busyId, onWithdraw }) {
               >
                 Withdraw offer
               </Button>
+            )}
+            {countered && (
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                {canAccept && (
+                  <Button
+                    size="lg"
+                    className="w-full sm:w-auto"
+                    onClick={() => onAcceptCounter(offer)}
+                    disabled={busyId === offer.id}
+                  >
+                    Accept {formatPrice(offer.counterCents)}
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  onClick={() => onDeclineCounter(offer)}
+                  disabled={busyId === offer.id}
+                >
+                  Decline
+                </Button>
+              </div>
             )}
           </article>
         )

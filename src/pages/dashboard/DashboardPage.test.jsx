@@ -109,3 +109,80 @@ describe('DashboardPage', () => {
     ).toBeVisible()
   })
 })
+
+describe('Offers sent: answering a counter', () => {
+  const countered = (listingStatus = 'active') => ({
+    ...offer,
+    id: 'off_s',
+    listingId: 'lst_x',
+    buyerId: 'usr_demo',
+    status: 'countered',
+    counterCents: 4000,
+    buyer: { id: 'usr_demo', name: 'Demo' },
+    seller: { id: 'usr_l', name: 'Lina K.' },
+    listing: {
+      id: 'lst_x',
+      title: 'TI-84 Plus CE',
+      priceCents: 4500,
+      courseCodes: ['MATH 201'],
+      status: listingStatus,
+      sellerName: 'Lina K.',
+    },
+  })
+  const sentOnly = (o) =>
+    api.getOffers.mockImplementation(({ direction }) =>
+      Promise.resolve(direction === 'sent' ? [o] : []),
+    )
+
+  it('accepts the counter in one request', async () => {
+    sentOnly(countered())
+    const { user } = renderPage('/dashboard?tab=sent')
+    expect(await screen.findByText('The seller countered at $40.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Accept $40' }))
+    expect(
+      await screen.findByText('Deal at $40. TI-84 Plus CE is reserved for you.'),
+    ).toBeVisible()
+    expect(api.respondToOffer).toHaveBeenCalledTimes(1)
+    expect(api.respondToOffer).toHaveBeenCalledWith('off_s', 'accept')
+    expect(api.updateListing).not.toHaveBeenCalled()
+  })
+
+  it('declines the counter', async () => {
+    sentOnly(countered())
+    const { user } = renderPage('/dashboard?tab=sent')
+    await user.click(await screen.findByRole('button', { name: 'Decline' }))
+    expect(await screen.findByText('Counter declined.')).toBeVisible()
+    expect(api.respondToOffer).toHaveBeenCalledWith('off_s', 'decline')
+  })
+
+  it('hides Accept once the listing is no longer active', async () => {
+    sentOnly(countered('reserved'))
+    renderPage('/dashboard?tab=sent')
+    expect(
+      await screen.findByText(/but the listing is no longer available/),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled()
+  })
+
+  it('shows the server message when the accept loses a race', async () => {
+    sentOnly(countered())
+    api.respondToOffer.mockRejectedValue(
+      new ApiError(422, 'This listing is reserved for another buyer.'),
+    )
+    const { user } = renderPage('/dashboard?tab=sent')
+    await user.click(await screen.findByRole('button', { name: 'Accept $40' }))
+    expect(
+      await screen.findByText('This listing is reserved for another buyer.'),
+    ).toBeVisible()
+  })
+
+  it('an accepted counter shows the agreed price', async () => {
+    sentOnly({ ...countered(), status: 'accepted' })
+    renderPage('/dashboard?tab=sent')
+    expect(
+      await screen.findByText('Accepted at $40. Arrange the pickup with the seller.'),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Accept|Decline|Withdraw/ })).toBeNull()
+  })
+})
