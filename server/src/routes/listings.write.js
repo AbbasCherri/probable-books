@@ -152,6 +152,70 @@ function pickWritable(body) {
 }
 
 // ---------------------------------------------------------------------------------------
+// Request body shared by POST and PATCH (Swagger). Limits from A5; messages in A8.
+// ---------------------------------------------------------------------------------------
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     ListingInput:
+ *       type: object
+ *       description: |
+ *         POST: title, category, courseCodes, condition and priceCents are required unless
+ *         status is draft (pickupSpot defaults to "Science building lobby"). A draft may leave
+ *         them out, but anything it includes must still be valid. PATCH: send only what
+ *         changes; the listing as it would be after the change is checked. Server-owned
+ *         properties (id, sellerId, featured, createdAt, updatedAt) are ignored.
+ *       properties:
+ *         title: { type: string, minLength: 5, maxLength: 120, description: 'Trimmed first.' }
+ *         category: { $ref: '#/components/schemas/Category' }
+ *         courseCodes:
+ *           type: array
+ *           maxItems: 5
+ *           items: { type: string, example: CHEM 201 }
+ *           description: 'Any spelling (chem201, CHEM-201); stored as CHEM 201, duplicates removed, each must exist.'
+ *         author: { type: string, nullable: true }
+ *         edition: { type: string, nullable: true }
+ *         isbn: { type: string, nullable: true, description: '10 or 13 digits with a valid check digit; spaces and hyphens allowed.' }
+ *         brand: { type: string, nullable: true }
+ *         model: { type: string, nullable: true }
+ *         condition: { $ref: '#/components/schemas/Condition' }
+ *         conditionNotes:
+ *           type: array
+ *           maxItems: 5
+ *           items: { type: string, maxLength: 80 }
+ *         description: { type: string, maxLength: 1000 }
+ *         priceCents: { type: integer, minimum: 1, maximum: 500000 }
+ *         retailCents: { type: integer, nullable: true, description: 'If given, more than priceCents.' }
+ *         openToOffers: { type: boolean, default: true }
+ *         photos:
+ *           type: array
+ *           maxItems: 6
+ *           items:
+ *             type: object
+ *             required: [url]
+ *             properties:
+ *               url: { type: string, description: 'An address from POST /api/uploads.' }
+ *               alt: { type: string }
+ *         pickupSpot: { $ref: '#/components/schemas/PickupSpot' }
+ *         status:
+ *           allOf: [{ $ref: '#/components/schemas/ListingStatus' }]
+ *           description: 'POST: draft or active (default active). PATCH: any of the four.'
+ *       example:
+ *         title: Organic Chemistry, 4th edition
+ *         category: textbook
+ *         courseCodes: [CHEM 201, chem-202]
+ *         author: David Klein
+ *         isbn: 978-1-119-65959-4
+ *         condition: good
+ *         conditionNotes: [Yellow highlighting in chapters 1 to 6]
+ *         priceCents: 4500
+ *         retailCents: 14900
+ *         pickupSpot: Main library entrance
+ */
+
+// ---------------------------------------------------------------------------------------
 // GET /listings/mine
 // ---------------------------------------------------------------------------------------
 
@@ -194,7 +258,7 @@ router.get('/listings/mine', signedIn, async (req, res) => {
 
 /**
  * @openapi
- * /listings:
+ * /api/listings:
  *   post:
  *     tags: [Listings]
  *     summary: Create a listing (or save a draft) owned by the signed-in user
