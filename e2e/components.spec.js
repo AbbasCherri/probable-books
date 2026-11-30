@@ -113,18 +113,27 @@ test.describe('Toast', () => {
   test('Dismiss is not part of the live text, and focus goes back after dismissing', async ({
     page,
   }) => {
+    // Any toast trigger that stays on the page works. The ledger's row menu keeps focus on its
+    // button while the change runs (Save draft now saves to the server and opens the draft).
     await signIn(page)
-    await gotoStable(page, '/sell')
-    const save = page.getByRole('button', { name: 'Save draft' })
-    await save.click()
-    const status = page.getByRole('status').filter({ hasText: /Draft saved/ })
+    await gotoStable(page, '/dashboard')
+    const menu = page
+      .getByRole('button', {
+        name: 'Actions for Introduction to Algorithms, 4th edition',
+      })
+      .locator('visible=true')
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Mark reserved' }).click()
+    const status = page.getByRole('status').filter({ hasText: /Marked reserved/ })
     await expect(status).toBeVisible()
     await expect(status.getByRole('button')).toHaveCount(0)
     const dismiss = page.locator('[data-toast]').getByRole('button', { name: 'Dismiss' })
     await dismiss.focus()
     await page.keyboard.press('Enter')
-    await expect(page.locator('[data-toast]').filter({ hasText: /Draft/ })).toHaveCount(0)
-    await expect(save).toBeFocused()
+    await expect(
+      page.locator('[data-toast]').filter({ hasText: /Marked reserved/ }),
+    ).toHaveCount(0)
+    await expect(menu).toBeFocused()
   })
 })
 
