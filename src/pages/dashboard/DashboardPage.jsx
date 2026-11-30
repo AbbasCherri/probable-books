@@ -167,6 +167,18 @@ export default function DashboardPage() {
   const withdrawOffer = (offer) =>
     run(offer.id, () => api.respondToOffer(offer.id, 'withdraw'), 'Offer withdrawn.')
 
+  // Buyer answering the seller's counter. Accepting agrees to counterCents, and the server
+  // reserves the listing in the same transaction (C3), so this is one request too.
+  const acceptCounter = (offer) =>
+    run(
+      offer.id,
+      () => api.respondToOffer(offer.id, 'accept'),
+      `Deal at ${formatPrice(offer.counterCents)}. ${offer.listing?.title ?? 'The listing'} is reserved for you.`,
+    )
+
+  const declineCounter = (offer) =>
+    run(offer.id, () => api.respondToOffer(offer.id, 'decline'), 'Counter declined.')
+
   async function confirmDelete() {
     const listing = toDelete
     const ok = await run(
@@ -276,6 +288,8 @@ export default function DashboardPage() {
               offers={sent}
               busyId={shownBusyId}
               onWithdraw={withdrawOffer}
+              onAcceptCounter={acceptCounter}
+              onDeclineCounter={declineCounter}
             />
           )}
         </TabPanel>
