@@ -44,6 +44,15 @@ export function ledgerSummary(listings, received) {
   return `${active} active, ${plural(waiting, 'offer', 'offers')} waiting, ${formatPrice(sold)} sold so far`
 }
 
+/**
+ * Offers you sent: counters waiting on your answer first (on a phone they would otherwise sit
+ * screens down the list), then your pending offers, then the closed ones; newest first within.
+ */
+export function bySentAttention(a, b) {
+  const rank = (o) => (o.status === 'countered' ? 0 : o.status === 'pending' ? 1 : 2)
+  return rank(a) - rank(b) || String(b.createdAt).localeCompare(String(a.createdAt))
+}
+
 /** Pending first, then newest first. */
 export function byPendingThenNewest(a, b) {
   const p = (o) => (o.status === 'pending' ? 0 : 1)

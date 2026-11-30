@@ -186,3 +186,55 @@ describe('Offers sent: answering a counter', () => {
     expect(screen.queryByRole('button', { name: /Accept|Decline|Withdraw/ })).toBeNull()
   })
 })
+
+describe('Offers sent on a phone: counters are easy to find', () => {
+  const sentOffer = (id, status, createdAt, extra = {}) => ({
+    ...offer,
+    id,
+    listingId: `lst_${id}`,
+    buyerId: 'usr_demo',
+    status,
+    createdAt,
+    listing: {
+      id: `lst_${id}`,
+      title: `Listing ${id}`,
+      priceCents: 4500,
+      courseCodes: [],
+      status: 'active',
+      sellerName: 'Lina K.',
+    },
+    ...extra,
+  })
+
+  beforeEach(() => {
+    api.getOffers.mockImplementation(({ direction }) =>
+      Promise.resolve(
+        direction === 'sent'
+          ? [
+              sentOffer('new_pending', 'pending', '2026-11-29T10:00:00.000Z'),
+              sentOffer('old_counter', 'countered', '2026-11-20T10:00:00.000Z', {
+                counterCents: 4000,
+              }),
+              sentOffer('declined', 'declined', '2026-11-28T10:00:00.000Z'),
+            ]
+          : [],
+      ),
+    )
+  })
+
+  it('lists counters waiting on you first, even when older', async () => {
+    renderPage('/dashboard?tab=sent')
+    await screen.findByRole('button', { name: 'Accept $40' })
+    const titles = screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))
+    expect(titles).toEqual([
+      'Your offer on Listing old_counter',
+      'Your offer on Listing new_pending',
+      'Your offer on Listing declined',
+    ])
+  })
+
+  it('the tab counts counters to answer, like Offers received counts pending', async () => {
+    renderPage()
+    expect(await screen.findByRole('tab', { name: 'Offers sent (1)' })).toBeVisible()
+  })
+})

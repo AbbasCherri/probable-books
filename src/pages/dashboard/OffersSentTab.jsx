@@ -4,7 +4,7 @@ import { Stamp } from '@/components/annotate/Stamp'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatPrice } from '@/lib/format'
-import { byPendingThenNewest, shortDate } from './ledger'
+import { bySentAttention, shortDate } from './ledger'
 
 const NOTES = {
   accepted: 'Accepted. Arrange the pickup with the seller.',
@@ -39,7 +39,7 @@ export function OffersSentTab({
 
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      {[...offers].sort(byPendingThenNewest).map((offer) => {
+      {[...offers].sort(bySentAttention).map((offer) => {
         const l = offer.listing ?? {}
         let note = NOTES[offer.status] ?? ''
         const countered = offer.status === 'countered'

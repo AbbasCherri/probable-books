@@ -126,6 +126,11 @@ test.describe('offers sent', () => {
       name: 'Your offer on Molecular Biology of the Cell, 6th edition',
     })
     await expect(card.getByText('The seller countered at $52.')).toBeVisible()
+    // Mobile first: the counter waiting on the buyer is the first card, not screens down.
+    await expect(page.getByRole('article').first()).toHaveAccessibleName(
+      'Your offer on Molecular Biology of the Cell, 6th edition',
+    )
+    await expect(page.getByRole('tab', { name: 'Offers sent (1)' })).toBeVisible()
     await card.getByRole('button', { name: 'Accept $52' }).click()
     await expect(page.getByText(/Deal at \$52\./)).toBeVisible()
     await waitForStable(page)
