@@ -62,6 +62,8 @@ export default function DashboardPage() {
   const received = receivedQ.data ?? []
   const sent = sentQ.data ?? []
   const pendingReceived = received.filter((o) => o.status === 'pending').length
+  // Like the received count, the sent count is what needs you: counters to answer.
+  const countersToAnswer = sent.filter((o) => o.status === 'countered').length
 
   function setQuery(changes) {
     setParams((prev) => {
@@ -167,6 +169,18 @@ export default function DashboardPage() {
   const withdrawOffer = (offer) =>
     run(offer.id, () => api.respondToOffer(offer.id, 'withdraw'), 'Offer withdrawn.')
 
+  // Buyer answering the seller's counter. Accepting agrees to counterCents, and the server
+  // reserves the listing in the same transaction (C3), so this is one request too.
+  const acceptCounter = (offer) =>
+    run(
+      offer.id,
+      () => api.respondToOffer(offer.id, 'accept'),
+      `Deal at ${formatPrice(offer.counterCents)}. ${offer.listing?.title ?? 'The listing'} is reserved for you.`,
+    )
+
+  const declineCounter = (offer) =>
+    run(offer.id, () => api.respondToOffer(offer.id, 'decline'), 'Counter declined.')
+
   async function confirmDelete() {
     const listing = toDelete
     const ok = await run(
@@ -191,7 +205,10 @@ export default function DashboardPage() {
       id: 'received',
       label: pendingReceived ? `Offers received (${pendingReceived})` : 'Offers received',
     },
-    { id: 'sent', label: sent.length ? `Offers sent (${sent.length})` : 'Offers sent' },
+    {
+      id: 'sent',
+      label: countersToAnswer ? `Offers sent (${countersToAnswer})` : 'Offers sent',
+    },
   ]
 
   return (
@@ -276,6 +293,8 @@ export default function DashboardPage() {
               offers={sent}
               busyId={shownBusyId}
               onWithdraw={withdrawOffer}
+              onAcceptCounter={acceptCounter}
+              onDeclineCounter={declineCounter}
             />
           )}
         </TabPanel>
