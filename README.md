@@ -165,7 +165,8 @@ listing and annotation components, and the sticky-note toast.
 **Ayk Tchelderian: Login and Register.**
 Login: sign-in with field validation, error messages and a redirect back to the page that
 needed it. Register: the sign-up form with name, email, year of study and password, with a
-show/hide password field shared by both pages.
+show/hide password field shared by both pages. Also wrote the server's sign-in check
+(`requireAuth` and `optionalAuth`) used by the protected endpoints.
 
 ## How the frontend talks to the backend
 
@@ -375,24 +376,69 @@ re-saved through the endpoint and passed.
 
 #### API docs
 
-Responses use the User shapes from the requirements (A6). A failed form answers
-`422 { message, fields }`; a missing or bad token on a Required endpoint answers
-`401 { "message": "Sign in to continue." }`.
+All paths are under `/api`. Errors use the shared format (`{ message, fields? }`); a missing or
+bad token on a Required endpoint answers `401 "Sign in to continue."`. The interactive versions
+are on `/api/docs`.
 
-| Method | Path                 | Access   | Request                                                                               | Response                                                                                                 |
-| ------ | -------------------- | -------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/auth/register` | Public   | `{ name, email, password, yearOfStudy? }` (password at least 8 characters)            | `201 { user, token }`; 422 per field, or the email is taken; 429 after 10 attempts in 15 minutes         |
-| POST   | `/api/auth/login`    | Public   | `{ email, password }` (email ignores capitalisation and spaces)                       | `200 { user, token }`; `401 "That email and password don't match."`; 429 after 10 failures in 15 minutes |
-| GET    | `/api/auth/me`       | Required | None                                                                                  | `200` User (self)                                                                                        |
-| POST   | `/api/auth/logout`   | Public   | None                                                                                  | `204`, always                                                                                            |
-| GET    | `/api/users/:id`     | Public   | None                                                                                  | `200` User (public) plus `activeListingCount`; `404 "User not found."`                                   |
-| PATCH  | `/api/users/me`      | Required | Any of `name`, `yearOfStudy`, `usualPickupSpot`; `currentPassword` with `newPassword` | `200` User (self); 422 per field, `"That isn't your current password."`                                  |
-| DELETE | `/api/users/me`      | Required | None                                                                                  | `204`; the account, its listings and every related offer are removed                                     |
-| POST   | `/api/uploads`       | Required | multipart field `photo`: one JPEG, PNG or WebP, at most 5 MB                          | `201 { url }`, a public permanent address; 422 for wrong type, too large or no file                      |
-| GET    | `/api/uploads/:id`   | Public   | None                                                                                  | The image; `404 "Photo not found."`                                                                      |
+| Method and path      | Access   | Request                                                                                                  | Success                                                                         | Failures                                                                                                                                                                                                                                                                   |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/register` | Public   | `{ name, email, password, yearOfStudy? }`                                                                | 201 `{ user, token }` (the new User, self shape)                                | 422 one `fields` entry per broken rule (`name`, `email`, `password`, `yearOfStudy`), or `fields.email` "That email already has a card. Sign in instead."; 429 after 10 attempts in 15 minutes                                                                                |
+| `POST /auth/login`    | Public   | `{ email, password }`                                                                                    | 200 `{ user, token }`                                                           | 401 "That email and password don't match." (the same text for an unknown email and a wrong password); 429 after 10 failed logins in 15 minutes                                                                                                                             |
+| `GET /auth/me`        | Required | none                                                                                                     | 200 the signed-in User (self shape, with `email`)                               | 401 not signed in                                                                                                                                                                                                                                                          |
+| `POST /auth/logout`   | Public   | none                                                                                                     | 204, always                                                                     | none                                                                                                                                                                                                                                                                       |
+| `GET /users/:id`      | Public   | none                                                                                                     | 200 the public User plus `activeListingCount`, never the email                  | 404 "User not found."                                                                                                                                                                                                                                                      |
+| `PATCH /users/me`     | Required | Any of `name`, `yearOfStudy`, `usualPickupSpot`; `currentPassword` together with `newPassword`           | 200 the updated User (self shape)                                               | 401 not signed in; 422 per field: `name`, `yearOfStudy`, `usualPickupSpot`, `newPassword`, `currentPassword` "Enter your current password." or "That isn't your current password."                                                                                         |
+| `DELETE /users/me`    | Required | none                                                                                                     | 204; the account, its listings and every offer that involves them are removed   | 401 not signed in                                                                                                                                                                                                                                                          |
+| `POST /uploads`       | Required | multipart field `photo`: one JPEG, PNG or WebP, at most 5 MB                                              | 201 `{ url }`, a public and permanent address for the photo                     | 401 not signed in; 422 `fields.photo` "Choose a photo to upload.", "Photos must be JPEG, PNG or WebP." or "Each photo must be 5 MB or smaller."                                                                                                                            |
+| `GET /uploads/:id`    | Public   | none                                                                                                     | 200 the image, cached for a year                                                | 404 "Photo not found."                                                                                                                                                                                                                                                     |
+
+Notes:
+
+- The token holds only the user id and lasts 7 days (`JWT_EXPIRES_IN`). Send it as
+  `Authorization: Bearer <token>`. Logout is stateless, so it only tells the client to forget the
+  token.
+- Emails are trimmed and compared ignoring capitalisation, and stored in lower case, so
+  `Ada@School.edu` and `ada@school.edu` are the same account.
+- Passwords are at least 8 characters and are stored only as a bcrypt hash. Neither the hash nor
+  the email appears in any public User.
+- `yearOfStudy` is optional and must be a whole number from 1 to 8; `null` clears it.
+- Login always gives one message for a wrong email or a wrong password, so the response never
+  says which one was wrong.
+- The 429 counters are per client. Login counts failures only, so a successful sign-in never
+  uses up attempts; register counts every attempt.
+- Photos are stored in the database and served from `GET /uploads/:id`; the `url` returned by
+  `POST /uploads` is what goes in a listing's `photos`.
+
+Code: `server/src/middleware/auth.js` (sign-in check), `server/src/routes/auth.js`, `users.js` and
+`uploads.js`, with tests in `server/tests/` (`auth.middleware.test.js`, `auth.routes.test.js`,
+`users.routes.test.js` and `uploads.routes.test.js`).
 
 #### Contributions
 
+Phase 1: the Login and Register pages and the show/hide `PasswordField` they share (see Team
+contributions above). Phase 2: the sign-in check that every protected endpoint uses
+(`server/src/middleware/auth.js`), with 18 tests. It signs the token returned by register and
+login, and provides `requireAuth` (401 `"Sign in to continue."` when the token is missing or
+not valid) and `optionalAuth` (used by endpoints that work signed out and show more when signed
+in, such as `GET /listings/:id`). I checked the account endpoints (register, login, me, logout,
+`/users/:id`, `/users/me`) and `POST /api/uploads` against the requirements, and each has its
+OpenAPI entry and tests.
+
 #### Challenges
+
+**A token must stop working when its account is deleted.** A signed token stays valid until it
+expires (7 days), so a person who deletes their account would otherwise still pass the sign-in
+check with the old token. The token holds only the user id, and `requireAuth` looks that id up
+in `users` on every request, so a token for a deleted account gets the same 401 as a missing
+one. A test deletes the user and replays the token.
+
+**Rejecting tokens that are not genuine.** The verifier accepts only HS256, so a token whose
+header says `alg: none` is refused, and tests cover a tampered payload, a wrong secret, an
+expired token, a token with no subject and a header that is not `Bearer`.
+
+**A bad token is not a server fault.** Only an invalid, expired or missing token is answered
+with 401. Any other failure, such as the database being unreachable during the user lookup,
+answers `500 "Something went wrong. Try again."` with no detail, so a database outage is never
+shown to a signed-in person as "sign in again". A test pins both cases.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the team workflow.
