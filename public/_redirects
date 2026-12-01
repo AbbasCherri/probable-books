@@ -1,1 +1,5 @@
+# The API (Render) behind the web app's own address, so the Swagger page opens at
+# /api/docs here and its "Try it out" calls stay same-origin (no CORS). Must come first.
+/api/*    https://probable-books-api.onrender.com/api/:splat   200
+
 /*    /index.html   200
