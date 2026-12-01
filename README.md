@@ -1,10 +1,15 @@
 # Probable Books
 
 A student marketplace for used textbooks, calculators and lab gear, organised by course code.
-Students sell to students one year behind them. This is the frontend phase: React 19, Vite,
-Tailwind 4 and a mock API. There is no backend yet.
+Students sell to students one year behind them. It is a full-stack app: a React 19, Vite and
+Tailwind 4 frontend, and a Node 22, Express and PostgreSQL (Neon) backend in [`server/`](server/).
 
-**Live app:** <https://probable-books.netlify.app/>
+| Part     | Link                                                                 |
+| -------- | -------------------------------------------------------------------- |
+| Frontend | <https://probable-books.netlify.app/>                                |
+| Backend  | <https://probable-books-api.onrender.com> (docs at <https://probable-books-api.onrender.com/api/docs>) |
+
+Source: <https://github.com/AbbasCherri/probable-books>
 
 Demo login: `demo@probable.books` / `password123`
 
@@ -34,6 +39,9 @@ The mock data has four main entities:
 Money is stored as integer cents everywhere and formatted with `formatPrice()`.
 
 ## Screenshots
+
+> TODO: add a GIF of the finished app (for example `docs/screenshots/demo.gif`) and embed it
+> here with `![Demo](docs/screenshots/demo.gif)`.
 
 | Home                                    | Browse                                              |
 | --------------------------------------- | --------------------------------------------------- |
@@ -210,7 +218,7 @@ Build the web app with `VITE_API_URL` set to the deployed API's address (for exa
 `VITE_API_URL=https://probable-books-api.example npm run build`). On the API, set `CORS_ORIGIN` to
 the web app's address and `PUBLIC_API_URL` to the API's own public address (used in photo links).
 
-## Backend (Phase 2, in progress)
+## Backend (Phase 2)
 
 The backend (Node 22, Express, PostgreSQL) lives in [`server/`](server/). Setup and file
 ownership are in [`server/README.md`](server/README.md).
